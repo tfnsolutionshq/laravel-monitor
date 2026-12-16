@@ -38,10 +38,16 @@ class InstallCommand extends Command
             'Run php artisan monitor:test to confirm alerts arrive',
             'Make sure cron runs: * * * * * cd '.base_path().' && php artisan schedule:run >> /dev/null 2>&1',
             'Make sure a queue worker runs (Supervisor: php artisan queue:work)',
-            'Point your uptime monitor at '.rtrim((string) config('app.url'), '/').'/'.ltrim((string) config('monitor.health.path'), '/'),
+            'Point your uptime monitor at '.$this->url((string) config('monitor.health.path')),
+            'After deploying, open '.$this->url((string) config('monitor.test_endpoint.path')).'?token=<MONITOR_HEALTH_TOKEN> to confirm the server can reach Google Chat',
         ]);
 
         return self::SUCCESS;
+    }
+
+    private function url(string $path): string
+    {
+        return rtrim((string) config('app.url'), '/').'/'.ltrim($path, '/');
     }
 
     /** @param array<string, string> $values */

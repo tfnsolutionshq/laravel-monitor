@@ -8,6 +8,7 @@ use TfnSolutions\Monitor\Checks\Result;
 use TfnSolutions\Monitor\Checks\Runner;
 use TfnSolutions\Monitor\Checks\Status;
 use TfnSolutions\Monitor\Support\Store;
+use TfnSolutions\Monitor\Support\Token;
 
 class HealthController
 {
@@ -22,7 +23,7 @@ class HealthController
 
         $body = ['status' => $payload['status'], 'checked_at' => $payload['checked_at']];
 
-        if ($this->authorized($request)) {
+        if (Token::matches(config('monitor.health.token'), $request)) {
             $body['app'] = config('monitor.app_name');
             $body['environment'] = app()->environment();
             $body['checks'] = $payload['checks'];
@@ -43,18 +44,5 @@ class HealthController
             'checked_at' => now()->toIso8601String(),
             'checks' => array_map(fn (Result $r) => $r->toArray(), $results),
         ];
-    }
-
-    private function authorized(Request $request): bool
-    {
-        $token = (string) config('monitor.health.token');
-
-        if ($token === '') {
-            return false;
-        }
-
-        $given = (string) ($request->header('X-Monitor-Token') ?? $request->query('token', ''));
-
-        return hash_equals($token, $given);
     }
 }

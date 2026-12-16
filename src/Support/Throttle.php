@@ -15,11 +15,17 @@ class Throttle
      */
     public function attempt(string $key, int $minutes): ?int
     {
+        return $this->attemptSeconds($key, max(1, $minutes) * 60);
+    }
+
+    /** Same as attempt(), with the window in seconds. */
+    public function attemptSeconds(string $key, int $seconds): ?int
+    {
         $lockKey = 'monitor:throttle:'.sha1($key);
         $countKey = $lockKey.':muted';
 
-        return $this->store->using(function (Repository $cache) use ($lockKey, $countKey, $minutes): ?int {
-            if ($cache->add($lockKey, now()->getTimestamp(), max(1, $minutes) * 60)) {
+        return $this->store->using(function (Repository $cache) use ($lockKey, $countKey, $seconds): ?int {
+            if ($cache->add($lockKey, now()->getTimestamp(), max(1, $seconds))) {
                 return (int) $cache->pull($countKey, 0);
             }
 

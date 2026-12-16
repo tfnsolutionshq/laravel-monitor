@@ -14,6 +14,7 @@ use Illuminate\Support\ServiceProvider;
 use Throwable;
 use TfnSolutions\Monitor\Checks\Runner;
 use TfnSolutions\Monitor\Http\Controllers\HealthController;
+use TfnSolutions\Monitor\Http\Controllers\TestAlertController;
 use TfnSolutions\Monitor\Jobs\QueueHeartbeatJob;
 use TfnSolutions\Monitor\Notifiers\GoogleChatNotifier;
 use TfnSolutions\Monitor\Notifiers\Notifier;
@@ -70,7 +71,7 @@ class MonitorServiceProvider extends ServiceProvider
         $this->registerExceptionReporting();
         $this->registerEventListeners();
         $this->registerSchedule();
-        $this->registerHealthRoute();
+        $this->registerRoutes();
     }
 
     private function registerExceptionReporting(): void
@@ -123,17 +124,24 @@ class MonitorServiceProvider extends ServiceProvider
         });
     }
 
-    private function registerHealthRoute(): void
+    private function registerRoutes(): void
     {
         $config = $this->app['config'];
 
-        if (! $config->get('monitor.health.enabled', true)
-            || (method_exists($this->app, 'routesAreCached') && $this->app->routesAreCached())) {
+        if (method_exists($this->app, 'routesAreCached') && $this->app->routesAreCached()) {
             return;
         }
 
-        Route::middleware((array) $config->get('monitor.health.middleware', []))
-            ->get((string) $config->get('monitor.health.path', 'monitor/health'), HealthController::class)
-            ->name('monitor.health');
+        if ($config->get('monitor.health.enabled', true)) {
+            Route::middleware((array) $config->get('monitor.health.middleware', []))
+                ->get((string) $config->get('monitor.health.path', 'monitor/health'), HealthController::class)
+                ->name('monitor.health');
+        }
+
+        if ($config->get('monitor.test_endpoint.enabled', true)) {
+            Route::middleware((array) $config->get('monitor.test_endpoint.middleware', []))
+                ->match(['GET', 'POST'], (string) $config->get('monitor.test_endpoint.path', 'monitor/test'), TestAlertController::class)
+                ->name('monitor.test');
+        }
     }
 }

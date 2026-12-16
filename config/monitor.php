@@ -192,4 +192,24 @@ return [
         'cache_seconds' => 30,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Test endpoint
+    |--------------------------------------------------------------------------
+    |
+    | GET or POST /{path}?token=... sends a test alert to Google Chat, so a
+    | deployed app can be verified without SSH. Add &type=exception for a
+    | sample exception card. Uses MONITOR_TEST_TOKEN, or MONITOR_HEALTH_TOKEN
+    | when that is empty. With no token at all the route returns 404.
+    | Limited to one test alert every 30 seconds.
+    |
+    */
+
+    'test_endpoint' => [
+        'enabled' => (bool) env('MONITOR_TEST_ENDPOINT', true),
+        'path' => env('MONITOR_TEST_PATH', 'monitor/test'),
+        'token' => env('MONITOR_TEST_TOKEN'),
+        'middleware' => [],
+    ],
+
 ];

@@ -65,6 +65,15 @@ https://your-app.com/monitor/health
 
 It returns `200 {"status":"ok"}`, `200 {"status":"warning"}` or `503 {"status":"failed"}`. This is what catches a dead server or a dead cron, which no in-app alert can report. Add `?token=YOUR_MONITOR_HEALTH_TOKEN` to see each check's details.
 
+**6. Confirm a deployed app can reach Google Chat** (no SSH needed). Open this in a browser, or call it from a script or CI step:
+
+```
+https://your-app.com/monitor/test?token=YOUR_MONITOR_HEALTH_TOKEN
+https://your-app.com/monitor/test?token=YOUR_MONITOR_HEALTH_TOKEN&type=exception
+```
+
+See [Test endpoint](#test-endpoint) below.
+
 ## Environment variables
 
 Only the webhook is required.
@@ -79,6 +88,9 @@ Only the webhook is required.
 | `MONITOR_THROTTLE_MINUTES` | `10` | Exception de-duplication window |
 | `MONITOR_HEALTH_TOKEN` | — | Unlocks check details on the health endpoint |
 | `MONITOR_HEALTH_PATH` | `monitor/health` | Health endpoint path |
+| `MONITOR_TEST_TOKEN` | `MONITOR_HEALTH_TOKEN` | Separate token for the test endpoint, if you want one |
+| `MONITOR_TEST_PATH` | `monitor/test` | Test endpoint path |
+| `MONITOR_TEST_ENDPOINT` | `true` | Set `false` to remove the test endpoint |
 | `MONITOR_CACHE_STORE` | `file` | Throttle and heartbeat store; use `redis` if scheduler and workers are on different servers |
 | `MONITOR_QUEUE_CONNECTION` / `MONITOR_QUEUE_NAME` | app default | Where the queue heartbeat job is sent |
 | `MONITOR_QUEUE_HEARTBEAT` | `true` | Turn off for apps without a queue worker |
@@ -129,6 +141,32 @@ class PaystackCheck extends Check
 ```
 
 Register it in `config/monitor.php` under `checks` (`App\Monitoring\PaystackCheck::class => []`). To turn off a built-in check, set its options to `false`, for example `SslCertificateCheck::class => false` when Caddy/Certbot already alerts on certificates.
+
+## Test endpoint
+
+`GET` or `POST /monitor/test` sends the same alert as `php artisan monitor:test`, even in environments where real alerts are off. Use it to check a freshly deployed app, or after rotating the webhook.
+
+```bash
+# Browser or curl: plain test message
+curl "https://your-app.com/monitor/test?token=$MONITOR_HEALTH_TOKEN"
+
+# Sample exception card
+curl -X POST https://your-app.com/monitor/test \
+     -H "Authorization: Bearer $MONITOR_HEALTH_TOKEN" -d type=exception
+```
+
+The token can be sent as `?token=`, an `X-Monitor-Token` header, or a Bearer token. It's `MONITOR_TEST_TOKEN` if set, otherwise `MONITOR_HEALTH_TOKEN` (which `monitor:install` creates).
+
+| Response | Meaning |
+|---|---|
+| `200 {"sent": true, ...}` | Alert delivered: check the space |
+| `403` | Wrong or missing token |
+| `404` | No token configured on this server, or endpoint disabled |
+| `429` | A test was sent in the last 30 seconds (limit against spam) |
+| `500` | `MONITOR_GOOGLE_CHAT_WEBHOOK` not set on the server |
+| `502` | Google Chat rejected the webhook (wrong or revoked URL); see the app log |
+
+The response also includes `alerts_active_in_this_environment`, so you can see straight away if `MONITOR_ENVIRONMENTS` excludes this server.
 
 ## Commands
 
