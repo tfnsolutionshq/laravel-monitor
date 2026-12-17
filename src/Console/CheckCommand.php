@@ -9,7 +9,8 @@ use TfnSolutions\Monitor\Checks\Status;
 class CheckCommand extends Command
 {
     protected $signature = 'monitor:check
-        {--no-notify : Print results only; do not send alerts}';
+        {--no-notify : Print results only; do not send alerts}
+        {--fail-on-error : Exit with code 1 when a check fails (for CI or scripts)}';
 
     protected $description = 'Run the monitor health checks and alert Google Chat on state changes';
 
@@ -36,6 +37,10 @@ class CheckCommand extends Command
             }
         }
 
-        return Runner::overall($results) === Status::Failed ? self::FAILURE : self::SUCCESS;
+        // Exit 0 by default: failures are already alerted above, and a non-zero
+        // exit would make the scheduler send a duplicate "task failed" alert.
+        return $this->option('fail-on-error') && Runner::overall($results) === Status::Failed
+            ? self::FAILURE
+            : self::SUCCESS;
     }
 }

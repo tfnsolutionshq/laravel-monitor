@@ -51,13 +51,17 @@ return [
     | Cache store
     |--------------------------------------------------------------------------
     |
-    | Used for throttling and heartbeats. "file" is the default on purpose:
-    | if your database or Redis is down, monitoring must keep working. Use
-    | "redis" when the scheduler and queue workers run on different servers.
+    | Used for throttling and heartbeats. null = the app's default cache
+    | store (CACHE_STORE), which the web server, scheduler and queue workers
+    | all share. If that store is unreachable (e.g. the database or Redis is
+    | down) monitoring falls back to the "file" store so alerts still go out.
+    |
+    | Avoid "file" as the main store when PHP-FPM and the workers run as
+    | different users: each creates cache folders the other cannot write to.
     |
     */
 
-    'cache_store' => env('MONITOR_CACHE_STORE', 'file'),
+    'cache_store' => env('MONITOR_CACHE_STORE'),
 
     /*
     |--------------------------------------------------------------------------

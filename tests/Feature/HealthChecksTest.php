@@ -57,7 +57,7 @@ class HealthChecksTest extends TestCase
     {
         ToggleCheck::$status = 'throws';
 
-        $this->artisan('monitor:check', ['--no-notify' => true])->assertExitCode(1);
+        $this->artisan('monitor:check', ['--no-notify' => true, '--fail-on-error' => true])->assertExitCode(1);
         Http::assertNothingSent();
     }
 
@@ -67,8 +67,8 @@ class HealthChecksTest extends TestCase
         Http::assertNothingSent(); // ok → ok
 
         ToggleCheck::$status = 'failed';
-        $this->artisan('monitor:check')->assertExitCode(1);
-        $this->artisan('monitor:check')->assertExitCode(1);
+        $this->artisan('monitor:check')->assertExitCode(0); // failures are alerted, not exit codes
+        $this->artisan('monitor:check')->assertExitCode(0);
         Http::assertSentCount(1); // ok → failed once; still failing inside renotify window: silent
         $this->assertSame('🚨 Health check failed: toggle', $this->cardTitle($this->chatRequests()[0]));
         $this->assertStringContainsString('threadKey=check-toggle', $this->chatRequests()[0]->url());

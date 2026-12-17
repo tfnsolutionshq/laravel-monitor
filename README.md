@@ -21,7 +21,7 @@ Noise control is built in:
 - Health checks alert only when their **state changes**, with a reminder every 60 minutes while something stays broken.
 - 404s, validation errors, etc. never alert: Laravel's `dontReport` list is respected.
 - Alerts are sent only in `production` and `staging` by default, so local work is silent.
-- Monitoring never breaks the app. If Google Chat is down or slow (5s timeout), the failure is logged and the request carries on. Throttling and heartbeats use the **file** cache by default, so a Redis or DB outage doesn't also kill the alerts about it.
+- Monitoring never breaks the app. If Google Chat is down or slow (5s timeout), the failure is logged and the request carries on. Throttling and heartbeats use the app's own cache store, and fall back to the file cache if that store is down, so a Redis or DB outage doesn't also kill the alerts about it.
 
 ## Install (new or existing project)
 
@@ -91,7 +91,7 @@ Only the webhook is required.
 | `MONITOR_TEST_TOKEN` | `MONITOR_HEALTH_TOKEN` | Separate token for the test endpoint, if you want one |
 | `MONITOR_TEST_PATH` | `monitor/test` | Test endpoint path |
 | `MONITOR_TEST_ENDPOINT` | `true` | Set `false` to remove the test endpoint |
-| `MONITOR_CACHE_STORE` | `file` | Throttle and heartbeat store; use `redis` if scheduler and workers are on different servers |
+| `MONITOR_CACHE_STORE` | app's `CACHE_STORE` | Throttle and heartbeat store. Must be shared by the web server, scheduler and workers. Avoid `file` if PHP-FPM and workers run as different users, or if they run on different servers |
 | `MONITOR_QUEUE_CONNECTION` / `MONITOR_QUEUE_NAME` | app default | Where the queue heartbeat job is sent |
 | `MONITOR_QUEUE_HEARTBEAT` | `true` | Turn off for apps without a queue worker |
 | `MONITOR_CHECK_CRON` | `*/5 * * * *` | How often `monitor:check` runs |
@@ -174,7 +174,7 @@ The response also includes `alerts_active_in_this_environment`, so you can see s
 |---|---|
 | `monitor:install` | Add env keys; `--publish` also publishes the config |
 | `monitor:test` | Send a test alert, even outside the alert environments |
-| `monitor:check` | Run checks, print a table, alert on changes; `--no-notify` prints only. Exits 1 if a check failed |
+| `monitor:check` | Run checks, print a table, alert on changes; `--no-notify` prints only; `--fail-on-error` exits 1 if a check failed (for CI). Exits 0 otherwise, so the scheduler doesn't send a duplicate "task failed" alert |
 
 ## Migrating a project off its hand-rolled Google Chat notifier
 

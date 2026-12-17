@@ -19,7 +19,8 @@ class Store
     ) {}
 
     /**
-     * Run $callback against the configured store, retrying on the file store.
+     * Run $callback against the configured store (null = the app default),
+     * retrying on the file store if that store throws.
      *
      * @template T
      *
@@ -31,12 +32,17 @@ class Store
         try {
             return $callback($this->cache->store($this->storeName));
         } catch (Throwable $e) {
-            if ($this->storeName === 'file') {
+            if (($this->storeName ?? $this->defaultStore()) === 'file') {
                 throw $e;
             }
 
             return $callback($this->cache->store('file'));
         }
+    }
+
+    private function defaultStore(): ?string
+    {
+        return method_exists($this->cache, 'getDefaultDriver') ? $this->cache->getDefaultDriver() : null;
     }
 
     public function get(string $key, mixed $default = null): mixed
