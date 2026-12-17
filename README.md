@@ -55,7 +55,7 @@ php artisan monitor:test --exception   # sample exception card
 * * * * * cd /var/www/app && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Plus a queue worker under Supervisor (`php artisan queue:work`) if the app uses queues.
+Plus a queue worker under Supervisor (`php artisan queue:work`) if the app uses queues. Then go through the [Server checklist](#server-checklist) below.
 
 **5. Point an uptime monitor at the health endpoint** (UptimeRobot, Better Stack, etc.):
 
@@ -73,6 +73,67 @@ https://your-app.com/monitor/test?token=YOUR_MONITOR_HEALTH_TOKEN&type=exception
 ```
 
 See [Test endpoint](#test-endpoint) below.
+
+## Server checklist
+
+Run through this on every server before relying on the alerts. Each item is a real failure we hit in production. None of them are caused by this package, but each can take a site down or make alerts unreliable. Commands assume the app lives in `/var/www/app`, PHP-FPM runs as `www-data`, and you deploy as your own user. Adjust the names to match the server.
+
+**1. The web server can read `.env`**
+
+If PHP-FPM can't read `.env`, the site works only while a config cache exists. The first `config:clear` takes it down with `No application encryption key has been specified`.
+
+```bash
+sudo -u www-data test -r .env && echo "ok" || echo "NOT readable"
+# fix:
+sudo chgrp www-data .env && sudo chmod 640 .env
+```
+
+**2. The cache is shared by every process: use `database` or `redis`, not `file`**
+
+The website (`www-data`) and the scheduler and workers (your user) each create file-cache folders the other can't write to. Rate limiting, `queue:restart`, scheduler locks and monitoring heartbeats then fail at random. The `cache` check reports this as failed.
+
+```bash
+grep ^CACHE_STORE .env        # want: database or redis
+# fix: set CACHE_STORE=database in .env, then rebuild the config cache (item 3).
+# Laravel 11+ apps already ship the cache table; older apps: php artisan make:cache-table && php artisan migrate
+```
+
+**3. Never leave production without a config cache: rebuild right after clearing**
+
+```bash
+# deploy order
+git pull
+composer install --no-dev --optimize-autoloader --no-interaction
+php artisan migrate --force
+php artisan optimize          # caches config, routes, views, events
+php artisan queue:restart     # workers load the new code
+```
+
+If you need to clear caches, run both together: `php artisan optimize:clear && php artisan optimize`.
+
+**4. `storage/` and `bootstrap/cache/` are writable by both users**
+
+```bash
+sudo chgrp -R www-data storage bootstrap/cache
+sudo chmod -R ug+rwX storage bootstrap/cache
+sudo find storage bootstrap/cache -type d -exec chmod g+s {} +   # new folders keep the group
+```
+
+**5. The scheduler and queue worker are running**
+
+Use cron (`* * * * * php artisan schedule:run`) or Supervisor (`php artisan schedule:work`), plus a Supervisor queue worker. After about 2 minutes, `queue` and `scheduler` show a recent heartbeat.
+
+**6. Everything is green and alerts arrive**
+
+```bash
+grep -E "^APP_ENV|^MONITOR_" .env   # APP_ENV=production, webhook and token set
+php artisan monitor:check --no-notify
+php artisan monitor:test
+```
+
+**7. An uptime monitor watches the homepage *and* `/monitor/health`**
+
+In-app alerts can't report a server that's down, or PHP that can't boot (e.g. a missing `APP_KEY`). The homepage catches those; `/monitor/health` catches a dead database, queue or scheduler.
 
 ## Environment variables
 
